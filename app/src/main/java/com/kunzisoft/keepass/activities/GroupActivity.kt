@@ -440,6 +440,26 @@ class GroupActivity : DatabaseLockActivity() {
                     R.id.menu_password_health -> {
                         showPasswordHealth()
                     }
+                    R.id.menu_categories -> {
+                        mDatabase?.let { database ->
+                            com.kunzisoft.keepass.utils.QuackGuardTools.showCategories(
+                                this@GroupActivity, database
+                            ) { entry ->
+                                EntryActivity.launch(
+                                    activity = this@GroupActivity,
+                                    database = database,
+                                    entryId = entry.nodeId,
+                                    activityResultLauncher = mEntryActivityResultLauncher
+                                )
+                            }
+                        }
+                    }
+                    R.id.menu_passphrase -> {
+                        com.kunzisoft.keepass.utils.QuackGuardTools.showPassphraseGenerator(this@GroupActivity)
+                    }
+                    R.id.menu_import_guide -> {
+                        com.kunzisoft.keepass.utils.QuackGuardTools.showImportGuide(this@GroupActivity)
+                    }
                     R.id.menu_lock_all -> {
                         lockAndExit()
                     }

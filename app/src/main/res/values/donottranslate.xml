@@ -514,4 +514,7 @@
 
     <string name="menu_password_health" translatable="false">Saúde das senhas</string>
     <string name="password_health_title" translatable="false">Saúde do cofre</string>
+    <string name="menu_categories" translatable="false">Categorias</string>
+    <string name="menu_passphrase" translatable="false">Gerador de frases</string>
+    <string name="menu_import_guide" translatable="false">Importar senhas</string>
 </resources>
