@@ -38,6 +38,12 @@
             android:orderInCategory="76"
             app:iconTint="?attr/colorControlNormal"
             app:showAsAction="never" />
+        <item android:id="@+id/menu_organize"
+            android:icon="@drawable/ic_merge_from_white_24dp"
+            android:title="@string/menu_organize"
+            android:orderInCategory="76"
+            app:iconTint="?attr/colorControlNormal"
+            app:showAsAction="never" />
         <item android:id="@+id/menu_passphrase"
             android:icon="@drawable/ic_key_white_24dp"
             android:title="@string/menu_passphrase"

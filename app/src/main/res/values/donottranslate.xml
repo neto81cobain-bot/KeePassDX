@@ -517,4 +517,5 @@
     <string name="menu_categories" translatable="false">Categorias</string>
     <string name="menu_passphrase" translatable="false">Gerador de frases</string>
     <string name="menu_import_guide" translatable="false">Importar senhas</string>
+    <string name="menu_organize" translatable="false">Organizar em pastas</string>
 </resources>

@@ -93,6 +93,7 @@ import com.kunzisoft.keepass.model.GroupInfo
 import com.kunzisoft.keepass.model.NodeInfo
 import com.kunzisoft.keepass.model.RegisterInfo
 import com.kunzisoft.keepass.model.SearchInfo
+import com.kunzisoft.keepass.services.DatabaseTaskNotificationService
 import com.kunzisoft.keepass.services.DatabaseTaskNotificationService.Companion.ACTION_DATABASE_COPY_NODES_TASK
 import com.kunzisoft.keepass.services.DatabaseTaskNotificationService.Companion.ACTION_DATABASE_MOVE_NODES_TASK
 import com.kunzisoft.keepass.services.DatabaseTaskNotificationService.Companion.ACTION_DATABASE_TOUCH_ENTRY_TASK
@@ -174,6 +175,11 @@ class GroupActivity : DatabaseLockActivity() {
         uri?.let {
             saveDatabaseTo(it)
         }
+    }
+
+    // QuackGuard: importacao de CSV
+    private var openCsvResultLauncher: ExternalFileHelper.OpenFileResultLauncher = registerOpenFile { uri ->
+        uri?.let { startCsvImport(it) }
     }
 
     private val mEntryActivityResultLauncher = EntryEditActivity.registerForEntryResult(this) { entryId ->
@@ -340,6 +346,148 @@ class GroupActivity : DatabaseLockActivity() {
             .show()
     }
 
+    // ------------------------------------------------------------------ QuackGuard: organizar e importar
+
+    private var mOrganizing = false
+    private var mOrganizeCreate: ArrayDeque<String> = ArrayDeque()
+    private var mOrganizeMove: ArrayDeque<Pair<String, List<EntryId>>> = ArrayDeque()
+
+    private var mCsvImporting = false
+    private var mCsvQueue: ArrayDeque<com.kunzisoft.keepass.utils.QuackGuardTools.CsvRow> = ArrayDeque()
+    private var mCsvCount = 0
+    private var mCsvUri: android.net.Uri? = null
+
+    private fun rootChildGroup(database: ContextualDatabase, title: String) =
+        database.rootGroup?.getChildGroups()?.firstOrNull { it.title == title }
+
+    private fun startOrganize() {
+        val database = mDatabase ?: return
+        val plan = com.kunzisoft.keepass.utils.QuackGuardTools.planOrganization(database)
+        if (plan.isEmpty()) {
+            android.widget.Toast.makeText(this, "Nada para organizar.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val total = plan.sumOf { it.second.size }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Organizar em pastas")
+            .setMessage("Mover $total senhas para ${plan.size} pastas por categoria (Bancos, Redes sociais, Cripto...)? Dá pra mover de volta depois.")
+            .setPositiveButton("Organizar") { _, _ ->
+                mOrganizeMove = ArrayDeque(plan)
+                mOrganizeCreate = ArrayDeque(
+                    plan.map { it.first }.filter { rootChildGroup(database, it) == null }
+                )
+                mOrganizing = true
+                organizeNext()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun organizeNext() {
+        val database = mDatabase
+        val rootId = database?.rootGroup?.nodeId
+        if (database == null || rootId == null) {
+            mOrganizing = false
+            return
+        }
+        if (mOrganizeCreate.isNotEmpty()) {
+            val name = mOrganizeCreate.removeFirst()
+            mDatabaseViewModel.createGroup(rootId, GroupInfo().apply { title = name }, false)
+            return
+        }
+        while (mOrganizeMove.isNotEmpty()) {
+            val (name, ids) = mOrganizeMove.removeFirst()
+            val target = rootChildGroup(database, name) ?: continue
+            mDatabaseViewModel.moveNodes(
+                target.nodeId,
+                com.kunzisoft.keepass.database.element.node.Nodes(listEntriesIds = ids),
+                false
+            )
+            return
+        }
+        mOrganizing = false
+        mDatabaseViewModel.saveDatabase(true)
+        android.widget.Toast.makeText(this, "Cofre organizado.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun startCsvImport(uri: android.net.Uri) {
+        val database = mDatabase ?: return
+        val text = try {
+            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        } catch (e: Exception) {
+            null
+        }
+        val rows = text?.let { com.kunzisoft.keepass.utils.QuackGuardTools.csvToRows(it) } ?: emptyList()
+        if (rows.isEmpty()) {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Importar senhas")
+                .setMessage("Não consegui ler senhas nesse arquivo. Ele precisa ser um CSV exportado do Google ou da Samsung, com a coluna de senha.")
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Importar senhas")
+            .setMessage("Importar ${rows.size} senhas para a pasta Importadas?")
+            .setPositiveButton("Importar") { _, _ ->
+                mCsvQueue = ArrayDeque(rows)
+                mCsvCount = 0
+                mCsvUri = uri
+                mCsvImporting = true
+                val rootId = database.rootGroup?.nodeId
+                if (rootChildGroup(database, CSV_GROUP) == null && rootId != null) {
+                    mDatabaseViewModel.createGroup(rootId, GroupInfo().apply { title = CSV_GROUP }, false)
+                } else {
+                    importNext()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun importNext() {
+        val database = mDatabase
+        val group = database?.let { rootChildGroup(it, CSV_GROUP) }
+        if (database == null || group == null) {
+            mCsvImporting = false
+            return
+        }
+        if (mCsvQueue.isEmpty()) {
+            mCsvImporting = false
+            mDatabaseViewModel.saveDatabase(true)
+            var deleted = false
+            mCsvUri?.let { uri ->
+                deleted = try {
+                    android.provider.DocumentsContract.deleteDocument(contentResolver, uri)
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Importação concluída")
+                .setMessage("$mCsvCount senhas importadas.\n\n" +
+                        if (deleted) "O CSV foi apagado."
+                        else "APAGUE o arquivo CSV agora (ele está sem proteção) e esvazie a lixeira.")
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        val row = mCsvQueue.removeFirst()
+        lifecycleScope.launch {
+            val info = database.buildNewEntryInfo(group.nodeId)
+            if (info == null) {
+                importNext()
+            } else {
+                info.title = row.title
+                info.username = row.username
+                info.password = row.password.toCharArray()
+                info.url = row.url
+                info.notes = row.note
+                mDatabaseViewModel.createEntry(group.nodeId, info, false)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -458,7 +606,12 @@ class GroupActivity : DatabaseLockActivity() {
                         com.kunzisoft.keepass.utils.QuackGuardTools.showPassphraseGenerator(this@GroupActivity)
                     }
                     R.id.menu_import_guide -> {
-                        com.kunzisoft.keepass.utils.QuackGuardTools.showImportGuide(this@GroupActivity)
+                        com.kunzisoft.keepass.utils.QuackGuardTools.showImportGuide(this@GroupActivity) {
+                            openFile(openCsvResultLauncher)
+                        }
+                    }
+                    R.id.menu_organize -> {
+                        startOrganize()
                     }
                     R.id.menu_lock_all -> {
                         lockAndExit()
@@ -927,6 +1080,18 @@ class GroupActivity : DatabaseLockActivity() {
         result: ActionRunnable.Result
     ) {
         super.onDatabaseActionFinished(database, actionTask, result)
+        if (mCsvImporting && (actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_ENTRY_TASK
+                    || actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_GROUP_TASK)) {
+            if (result.isSuccess) {
+                if (actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_ENTRY_TASK) mCsvCount++
+                importNext()
+            } else {
+                mCsvImporting = false
+            }
+        } else if (mOrganizing && (actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_GROUP_TASK
+                    || actionTask == ACTION_DATABASE_MOVE_NODES_TASK)) {
+            if (result.isSuccess) organizeNext() else mOrganizing = false
+        }
         when (actionTask) {
             ACTION_DATABASE_UPDATE_ENTRY_TASK -> {
                 if (result.isSuccess) {
@@ -1345,6 +1510,8 @@ class GroupActivity : DatabaseLockActivity() {
     }
 
     companion object {
+        private const val CSV_GROUP = "Importadas"
+
 
         private val TAG = GroupActivity::class.java.name
 

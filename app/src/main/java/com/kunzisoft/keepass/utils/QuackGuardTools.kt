@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.kunzisoft.keepass.database.element.Database
 import com.kunzisoft.keepass.database.element.Entry
+import com.kunzisoft.keepass.database.element.EntryId
 import com.kunzisoft.keepass.database.element.Group
 import com.kunzisoft.keepass.database.element.node.NodeHandler
 import java.security.SecureRandom
@@ -100,6 +101,82 @@ object QuackGuardTools {
             .show()
     }
 
+
+    /** Plano para "Organizar em pastas": categoria -> entradas que ainda nao estao na pasta dela. */
+    fun planOrganization(database: Database): List<Pair<String, List<EntryId>>> {
+        return categorize(database)
+            .filterKeys { it != OTHERS }
+            .mapNotNull { (name, items) ->
+                val ids = items
+                    .filter { it.entry.parent?.title != name }
+                    .map { it.entry.nodeId }
+                if (ids.isEmpty()) null else name to ids
+            }
+    }
+
+    // ---------------------------------------------------------------- CSV
+
+    data class CsvRow(
+        val title: String,
+        val url: String,
+        val username: String,
+        val password: String,
+        val note: String
+    )
+
+    /** Leitor de CSV simples (aspas, virgulas e quebras de linha dentro de campos). */
+    fun parseCsv(text: String): List<List<String>> {
+        val rows = mutableListOf<List<String>>()
+        var row = mutableListOf<String>()
+        val field = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        val src = text.removePrefix("\uFEFF")
+        while (i < src.length) {
+            val c = src[i]
+            if (inQuotes) {
+                if (c == '"') {
+                    if (i + 1 < src.length && src[i + 1] == '"') {
+                        field.append('"'); i++
+                    } else inQuotes = false
+                } else field.append(c)
+            } else when (c) {
+                '"' -> inQuotes = true
+                ',' -> { row.add(field.toString()); field.setLength(0) }
+                '\r' -> {}
+                '\n' -> {
+                    row.add(field.toString()); field.setLength(0)
+                    rows.add(row); row = mutableListOf()
+                }
+                else -> field.append(c)
+            }
+            i++
+        }
+        if (field.isNotEmpty() || row.isNotEmpty()) {
+            row.add(field.toString()); rows.add(row)
+        }
+        return rows.filter { r -> r.any { it.isNotBlank() } }
+    }
+
+    fun csvToRows(text: String): List<CsvRow> {
+        val table = parseCsv(text)
+        if (table.size < 2) return emptyList()
+        val header = table[0].map { it.trim().lowercase() }
+        fun col(vararg names: String): Int = header.indexOfFirst { it in names }
+        val iTitle = col("name", "title", "nome", "titulo")
+        val iUrl = col("url", "website", "login_uri", "site")
+        val iUser = col("username", "login_username", "user", "usuario", "login")
+        val iPass = col("password", "login_password", "senha")
+        val iNote = col("note", "notes", "observacoes", "notas")
+        if (iPass < 0) return emptyList()
+        fun cell(r: List<String>, i: Int) = if (i in r.indices) r[i] else ""
+        return table.drop(1).map { r ->
+            val url = cell(r, iUrl)
+            val title = cell(r, iTitle).ifBlank { url.ifBlank { "Sem nome" } }
+            CsvRow(title, url, cell(r, iUser), cell(r, iPass), cell(r, iNote))
+        }.filter { it.password.isNotEmpty() || it.username.isNotEmpty() }
+    }
+
     // ---------------------------------------------------------------- Frases
 
     private val WORDS: List<String> = (
@@ -140,18 +217,18 @@ object QuackGuardTools {
 
     // ---------------------------------------------------------------- Importacao
 
-    fun showImportGuide(activity: Activity) {
+    fun showImportGuide(activity: Activity, onPickCsv: () -> Unit) {
         val text = "1. No Chrome do PC, abra passwords.google.com > Configurações > Exportar senhas. " +
                 "Na Samsung Pass, use Configurações > Exportar dados.\n\n" +
-                "2. No PC, abra o KeePassXC > Banco de dados > Importar > Arquivo CSV, " +
-                "e salve como um arquivo .kdbx.\n\n" +
-                "3. Mande o .kdbx para o celular e abra no QuackGuard.\n\n" +
-                "4. APAGUE o CSV (ele fica sem proteção) e esvazie a lixeira.\n\n" +
-                "Depois use Categorias e Saúde das senhas para organizar e corrigir."
+                "2. Mande o arquivo CSV para o celular.\n\n" +
+                "3. Toque em \"Escolher CSV\": o QuackGuard cria a pasta Importadas com tudo.\n\n" +
+                "4. Depois APAGUE o CSV (ele fica sem proteção) e esvazie a lixeira. " +
+                "Use Organizar em pastas e Saúde das senhas em seguida."
         AlertDialog.Builder(activity)
             .setTitle("Importar senhas")
             .setMessage(text)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton("Escolher CSV") { _, _ -> onPickCsv() }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 }
