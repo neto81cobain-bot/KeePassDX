@@ -102,7 +102,7 @@ object Stylish {
     }
 
     fun defaultStyle(context: Context): String {
-        return context.getString(R.string.list_style_name_light)
+        return context.getString(R.string.list_style_name_night)
     }
 
     /**

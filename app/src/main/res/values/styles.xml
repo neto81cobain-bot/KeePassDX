@@ -170,7 +170,7 @@
         <item name="android:textAppearanceMedium">@style/KeepassDXStyle.Text</item>
 
         <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="android:textColorPrimary">@color/forest_theme_night_primary</item>
+        <item name="android:textColorPrimary">@color/forest_theme_night_onSurface</item>
         <item name="android:editTextColor">?attr/colorOnSurface</item>
         <item name="android:textViewStyle">@style/KeepassDXStyle.TextView</item>
 

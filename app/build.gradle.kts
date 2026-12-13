@@ -17,7 +17,7 @@ android {
     val credManagerPackage = "com.android.credentialmanager"
 
     defaultConfig {
-        applicationId = "com.kunzisoft.keepass"
+        applicationId = "com.quackguard.app"
         minSdk = 19
         targetSdk = 36
         versionCode = 46200
