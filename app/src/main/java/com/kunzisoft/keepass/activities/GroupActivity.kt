@@ -356,6 +356,34 @@ class GroupActivity : DatabaseLockActivity() {
             .show()
     }
 
+    private var mAgoraShown = false
+
+    private fun showCategoriesDialog() {
+        mDatabase?.let { database ->
+            com.kunzisoft.keepass.utils.QuackGuardTools.showCategories(
+                this@GroupActivity, database
+            ) { entry ->
+                EntryActivity.launch(
+                    activity = this@GroupActivity,
+                    database = database,
+                    entryId = entry.nodeId,
+                    activityResultLauncher = mEntryActivityResultLauncher
+                )
+            }
+        }
+    }
+
+    private fun showAgoraOnce(database: ContextualDatabase) {
+        if (mAgoraShown || isFinishing || !database.loaded
+            || mSpecialMode != SpecialMode.DEFAULT) return
+        mAgoraShown = true
+        com.kunzisoft.keepass.utils.QuackGuardTools.showAgora(
+            this, database,
+            onCategories = { showCategoriesDialog() },
+            onHealth = { showPasswordHealth() }
+        )
+    }
+
     // ------------------------------------------------------------------ QuackGuard: organizar e importar
 
     private var mOrganizing = false
@@ -599,18 +627,7 @@ class GroupActivity : DatabaseLockActivity() {
                         showPasswordHealth()
                     }
                     R.id.menu_categories -> {
-                        mDatabase?.let { database ->
-                            com.kunzisoft.keepass.utils.QuackGuardTools.showCategories(
-                                this@GroupActivity, database
-                            ) { entry ->
-                                EntryActivity.launch(
-                                    activity = this@GroupActivity,
-                                    database = database,
-                                    entryId = entry.nodeId,
-                                    activityResultLauncher = mEntryActivityResultLauncher
-                                )
-                            }
-                        }
+                        showCategoriesDialog()
                     }
                     R.id.menu_passphrase -> {
                         com.kunzisoft.keepass.utils.QuackGuardTools.showPassphraseGenerator(this@GroupActivity)
@@ -1061,6 +1078,7 @@ class GroupActivity : DatabaseLockActivity() {
         super.onDatabaseRetrieved(database)
 
         mGroupViewModel.onDatabaseLoaded(database)
+        showAgoraOnce(database)
 
         mBreadcrumbAdapter?.apply {
             // Open group on breadcrumb click

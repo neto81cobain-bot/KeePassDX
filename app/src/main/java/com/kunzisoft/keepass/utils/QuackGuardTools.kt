@@ -4,6 +4,14 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.kunzisoft.keepass.database.element.Database
@@ -175,6 +183,124 @@ object QuackGuardTools {
             val title = cell(r, iTitle).ifBlank { url.ifBlank { "Sem nome" } }
             CsvRow(title, url, cell(r, iUser), cell(r, iPass), cell(r, iNote))
         }.filter { it.password.isNotEmpty() || it.username.isNotEmpty() }
+    }
+
+
+    // ---------------------------------------------------------------- Agora (tela inicial)
+
+    fun showAgora(
+        activity: Activity,
+        database: Database,
+        onCategories: () -> Unit,
+        onHealth: () -> Unit
+    ) {
+        val report = PasswordHealth.analyze(database)
+        val cats = categorize(database).filter { it.value.isNotEmpty() }
+        val d = activity.resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        fun rounded(color: String, radius: Int) = GradientDrawable().apply {
+            setColor(Color.parseColor(color))
+            cornerRadius = dp(radius).toFloat()
+        }
+
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greeting = when {
+            hour < 5 -> "Boa madrugada"
+            hour < 12 -> "Bom dia"
+            hour < 18 -> "Boa tarde"
+            else -> "Boa noite"
+        }
+
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(20), dp(24), dp(8))
+        }
+        root.addView(ImageView(activity).apply {
+            setImageResource(
+                when {
+                    report.total == 0 -> com.kunzisoft.keepass.R.drawable.duck_guard_sleep
+                    report.problemCount == 0 -> com.kunzisoft.keepass.R.drawable.duck_guard_ok
+                    else -> com.kunzisoft.keepass.R.drawable.duck_guard_alert
+                }
+            )
+            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96))
+        })
+        root.addView(TextView(activity).apply {
+            text = greeting
+            textSize = 30f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        root.addView(TextView(activity).apply {
+            text = if (report.total == 0) "Cofre vazio. Importe suas senhas pra começar."
+            else "${report.total} senhas protegidas, só neste celular."
+            textSize = 15f
+            alpha = 0.7f
+            setPadding(0, 0, 0, dp(16))
+        })
+
+        val card = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded("#141821", 20)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+        }
+        card.addView(TextView(activity).apply {
+            text = "Saúde do cofre"
+            textSize = 13f
+            alpha = 0.7f
+        })
+        card.addView(TextView(activity).apply {
+            text = "${report.score}/100"
+            textSize = 36f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(activity).apply {
+            text = when {
+                report.total == 0 -> "Nada para analisar ainda."
+                report.problemCount == 0 -> "Tudo certo, nenhuma senha fraca ou repetida."
+                else -> "${report.repeated.size} repetidas · ${report.weak.size} fracas · " +
+                        "${report.empty.size} sem senha"
+            }
+            textSize = 14f
+        })
+        root.addView(card)
+
+        if (cats.isNotEmpty()) {
+            root.addView(TextView(activity).apply {
+                text = "Suas categorias"
+                textSize = 13f
+                alpha = 0.7f
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            val sorted = cats.entries.sortedByDescending { it.value.size }.take(6)
+            sorted.chunked(2).forEach { pair ->
+                val line = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.START
+                }
+                pair.forEach { e ->
+                    line.addView(TextView(activity).apply {
+                        text = "${e.key} · ${e.value.size}"
+                        textSize = 13f
+                        background = rounded("#1A1F2B", 20)
+                        setPadding(dp(14), dp(8), dp(14), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { setMargins(0, 0, dp(8), dp(8)) }
+                    })
+                }
+                root.addView(line)
+            }
+        }
+
+        val scroll = ScrollView(activity).apply { addView(root) }
+        AlertDialog.Builder(activity)
+            .setView(scroll)
+            .setPositiveButton("Saúde") { _, _ -> onHealth() }
+            .setNeutralButton("Categorias") { _, _ -> onCategories() }
+            .setNegativeButton("Fechar", null)
+            .show()
     }
 
     // ---------------------------------------------------------------- Frases
