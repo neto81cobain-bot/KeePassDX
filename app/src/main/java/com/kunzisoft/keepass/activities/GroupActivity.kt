@@ -386,7 +386,7 @@ class GroupActivity : DatabaseLockActivity() {
 
     // ------------------------------------------------------------------ QuackGuard: cabecalho e barra inferior
 
-    private var mQuackGroup: com.kunzisoft.keepass.database.element.Group? = null
+    private var mQuackGroup: GroupInfo? = null
     private var mQuackBottomNav: com.google.android.material.bottomnavigation.BottomNavigationView? = null
 
     private fun setupQuackUi() {
@@ -451,7 +451,8 @@ class GroupActivity : DatabaseLockActivity() {
         val group = mQuackGroup
         val normal = mSpecialMode == SpecialMode.DEFAULT
         mQuackBottomNav?.visibility = if (normal) View.VISIBLE else View.GONE
-        if (database == null || group == null || !database.loaded || !normal || group.parent != null) {
+        if (database == null || group == null || !database.loaded || !normal
+            || database.rootGroup?.nodeId != group.nodeId) {
             header.visibility = View.GONE
             return
         }
