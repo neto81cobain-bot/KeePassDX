@@ -44,6 +44,12 @@
             android:orderInCategory="76"
             app:iconTint="?attr/colorControlNormal"
             app:showAsAction="never" />
+        <item android:id="@+id/menu_pc_bridge"
+            android:icon="@drawable/ic_key_white_24dp"
+            android:title="@string/menu_pc_bridge"
+            android:orderInCategory="75"
+            app:iconTint="?attr/colorControlNormal"
+            app:showAsAction="never" />
         <item android:id="@+id/menu_passphrase"
             android:icon="@drawable/ic_key_white_24dp"
             android:title="@string/menu_passphrase"

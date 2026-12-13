@@ -40,6 +40,12 @@ android {
         release {
             isMinifyEnabled = false
         }
+        // QuackGuard "com PC": igual ao debug, mas com permissao de internet (so rede local)
+        create("pc") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".pc"
+            matchingFallbacks += listOf("debug")
+        }
     }
 
     buildFeatures {

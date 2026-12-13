@@ -518,4 +518,5 @@
     <string name="menu_passphrase" translatable="false">Gerador de frases</string>
     <string name="menu_import_guide" translatable="false">Importar senhas</string>
     <string name="menu_organize" translatable="false">Organizar em pastas</string>
+    <string name="menu_pc_bridge" translatable="false">Conectar ao PC (Wi-Fi)</string>
 </resources>

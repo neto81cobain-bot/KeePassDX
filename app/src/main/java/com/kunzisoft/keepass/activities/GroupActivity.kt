@@ -640,6 +640,11 @@ class GroupActivity : DatabaseLockActivity() {
                     R.id.menu_organize -> {
                         startOrganize()
                     }
+                    R.id.menu_pc_bridge -> {
+                        mDatabase?.let { database ->
+                            com.kunzisoft.keepass.pcbridge.PcBridge.show(this@GroupActivity, database)
+                        }
+                    }
                     R.id.menu_lock_all -> {
                         lockAndExit()
                     }

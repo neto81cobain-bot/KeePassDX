@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "QuackGuard PC",
+  "version": "1.0",
+  "description": "Preenche logins com as senhas do QuackGuard no celular, pelo Wi-Fi, com biometria.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*"],
+  "action": { "default_popup": "popup.html", "default_title": "QuackGuard PC" }
+}
