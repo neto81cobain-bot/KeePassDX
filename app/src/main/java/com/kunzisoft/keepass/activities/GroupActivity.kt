@@ -384,6 +384,102 @@ class GroupActivity : DatabaseLockActivity() {
         )
     }
 
+    // ------------------------------------------------------------------ QuackGuard: cabecalho e barra inferior
+
+    private var mQuackGroup: com.kunzisoft.keepass.database.element.Group? = null
+    private var mQuackBottomNav: com.google.android.material.bottomnavigation.BottomNavigationView? = null
+
+    private fun setupQuackUi() {
+        val nav = findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.quack_bottom_nav)
+        mQuackBottomNav = nav
+        nav?.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    mDatabase?.rootGroup?.nodeId?.let { mGroupViewModel.loadGroup(it) }
+                    true
+                }
+                R.id.nav_categories -> {
+                    showCategoriesDialog()
+                    false
+                }
+                R.id.nav_health -> {
+                    showPasswordHealth()
+                    false
+                }
+                R.id.nav_more -> {
+                    showMoreDialog()
+                    false
+                }
+                else -> false
+            }
+        }
+        findViewById<View>(R.id.quack_health_card)?.setOnClickListener { showPasswordHealth() }
+    }
+
+    private fun showMoreDialog() {
+        val labels = arrayOf(
+            "Gerador de frases",
+            "Organizar em pastas",
+            "Importar senhas",
+            "Conectar ao PC (Wi-Fi)"
+        )
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Mais")
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> com.kunzisoft.keepass.utils.QuackGuardTools.showPassphraseGenerator(this)
+                    1 -> startOrganize()
+                    2 -> com.kunzisoft.keepass.utils.QuackGuardTools.showImportGuide(this) {
+                        openFile(openCsvResultLauncher)
+                    }
+                    3 -> mDatabase?.let {
+                        com.kunzisoft.keepass.pcbridge.PcBridge.show(this, it)
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Mostra o cabecalho "Agora" so na raiz do cofre e na tela normal (nao no modo autofill). */
+    private fun updateQuackHeader() {
+        val header = findViewById<View>(R.id.quack_header) ?: return
+        val database = mDatabase
+        val group = mQuackGroup
+        val normal = mSpecialMode == SpecialMode.DEFAULT
+        mQuackBottomNav?.visibility = if (normal) View.VISIBLE else View.GONE
+        if (database == null || group == null || !database.loaded || !normal || group.parent != null) {
+            header.visibility = View.GONE
+            return
+        }
+        header.visibility = View.VISIBLE
+        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(database)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        findViewById<TextView>(R.id.quack_greeting)?.text = when {
+            hour < 5 -> "Boa madrugada"
+            hour < 12 -> "Bom dia"
+            hour < 18 -> "Boa tarde"
+            else -> "Boa noite"
+        }
+        findViewById<TextView>(R.id.quack_subtitle)?.text =
+            if (report.total == 0) "Cofre vazio. Importe suas senhas."
+            else "${report.total} senhas protegidas, só neste celular"
+        findViewById<TextView>(R.id.quack_score)?.text = "${report.score}"
+        findViewById<TextView>(R.id.quack_health_detail)?.text = when {
+            report.total == 0 -> "Nada para analisar ainda"
+            report.problemCount == 0 -> "Tudo certo. Nenhuma senha fraca ou repetida."
+            else -> "${report.repeated.size} repetidas · ${report.weak.size} fracas\n" +
+                    "Toque para ver quais"
+        }
+        findViewById<ImageView>(R.id.quack_duck)?.setImageResource(
+            when {
+                report.total == 0 -> R.drawable.duck_guard_sleep
+                report.problemCount == 0 -> R.drawable.duck_guard_ok
+                else -> R.drawable.duck_guard_alert
+            }
+        )
+    }
+
     // ------------------------------------------------------------------ QuackGuard: organizar e importar
 
     private var mOrganizing = false
@@ -551,6 +647,7 @@ class GroupActivity : DatabaseLockActivity() {
         toolbarAction = findViewById(R.id.toolbar_action)
         lockView = findViewById(R.id.lock_button)
         loadingView = findViewById(R.id.loading)
+        setupQuackUi()
 
         // To apply fit window with transparency
         setTransparentNavigationBar(applyToStatusBar = true) {
@@ -747,6 +844,8 @@ class GroupActivity : DatabaseLockActivity() {
                         .distinctUntilChanged()
                         .collect { group ->
                             // Show current group
+                            mQuackGroup = group
+                            updateQuackHeader()
                             touchGroup(group)
                             mSearchViewModel.onMainGroupLoaded(mGroupViewModel.mainGroup)
                         }
@@ -1083,7 +1182,7 @@ class GroupActivity : DatabaseLockActivity() {
         super.onDatabaseRetrieved(database)
 
         mGroupViewModel.onDatabaseLoaded(database)
-        showAgoraOnce(database)
+        updateQuackHeader()
 
         mBreadcrumbAdapter?.apply {
             // Open group on breadcrumb click
@@ -1113,6 +1212,7 @@ class GroupActivity : DatabaseLockActivity() {
         result: ActionRunnable.Result
     ) {
         super.onDatabaseActionFinished(database, actionTask, result)
+        if (!mOrganizing && !mCsvImporting) updateQuackHeader()
         if (mCsvImporting && (actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_ENTRY_TASK
                     || actionTask == DatabaseTaskNotificationService.ACTION_DATABASE_CREATE_GROUP_TASK)) {
             if (result.isSuccess) {
