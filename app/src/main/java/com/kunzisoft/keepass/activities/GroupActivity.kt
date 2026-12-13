@@ -314,6 +314,16 @@ class GroupActivity : DatabaseLockActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(pad, pad, pad, 0)
         }
+        layout.addView(android.widget.ImageView(this).apply {
+            setImageResource(
+                if (report.problemCount == 0) R.drawable.duck_guard_ok
+                else R.drawable.duck_guard_alert
+            )
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                (96 * resources.displayMetrics.density).toInt(),
+                (96 * resources.displayMetrics.density).toInt()
+            )
+        })
         fun addText(text: String, sizeSp: Float, bold: Boolean = false) {
             layout.addView(TextView(this).apply {
                 this.text = text

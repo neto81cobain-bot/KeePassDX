@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="72"
+    android:viewportHeight="70">
+    <group android:translateX="-20" android:translateY="-18">
+    <!-- terno -->
+    <path android:fillColor="#1C2230" android:pathData="M34,84 L36,72 Q54,65 72,72 L74,84 Z"/>
+    <!-- camisa e gravata -->
+    <path android:fillColor="#F5F5F5" android:pathData="M47,68 L54,80 L61,68 Z"/>
+    <path android:fillColor="#C0392B" android:pathData="M52.5,70 L55.5,70 L56.5,82 L54,85 L51.5,82 Z"/>
+    <!-- cabeca -->
+    <path android:fillColor="#FFC83D" android:pathData="M37,48 A17,17 0 1,0 71,48 A17,17 0 1,0 37,48 Z"/>
+    <!-- bico -->
+    <path android:fillColor="#FF8A1F" android:pathData="M43,57 Q54,54 65,57 Q63,65 54,66 Q45,65 43,57 Z"/>
+    <!-- bone de seguranca -->
+    <path android:fillColor="#0E1118" android:pathData="M36,38 Q36,22 54,22 Q72,22 72,38 L74,40 L34,40 Z"/>
+    <path android:fillColor="#FFC83D" android:pathData="M51.5,29 A2.5,2.5 0 1,0 56.5,29 A2.5,2.5 0 1,0 51.5,29 Z"/>
+    <!-- oculos escuros -->
+    <path android:fillColor="#050607" android:pathData="M37,43 L52,46 L52,50 Q52,54 48,54 H41 Q37,54 37,50 Z"/>
+    <path android:fillColor="#050607" android:pathData="M71,43 L56,46 L56,50 Q56,54 60,54 H67 Q71,54 71,50 Z"/>
+    <path android:fillColor="#050607" android:pathData="M51,45.5 L57,45.5 L57,47.5 L51,47.5 Z"/>
+    <path android:fillColor="#40FFFFFF" android:pathData="M40,47 L45,48 L45,49.2 L40,48.2 Z"/>
+    <!-- alerta -->
+    <path android:fillColor="#E5484D" android:pathData="M74,26 A9,9 0 1,0 92,26 A9,9 0 1,0 74,26 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M82,20 H84 V27 H82 Z M82,29 H84 V31 H82 Z"/>
+    </group>
+</vector>
