@@ -512,4 +512,6 @@
         <item translatable="false">@string/extended_ASCII</item>
     </string-array>
 
+    <string name="menu_password_health" translatable="false">Saúde das senhas</string>
+    <string name="password_health_title" translatable="false">Saúde do cofre</string>
 </resources>

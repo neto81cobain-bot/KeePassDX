@@ -285,6 +285,61 @@ class GroupActivity : DatabaseLockActivity() {
 
     override fun errorCoordinatorView(): View? = coordinatorError
 
+    /**
+     * QuackGuard: mostra a nota de saude das senhas e os pontos por corrigir senhas fracas/repetidas
+     */
+    private fun showPasswordHealth() {
+        val database = mDatabase ?: return
+        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(database)
+
+        val prefs = getSharedPreferences("quackguard", Context.MODE_PRIVATE)
+        val lastProblems = prefs.getInt("last_problems", -1)
+        var points = prefs.getInt("points", 0)
+        if (lastProblems > report.problemCount) {
+            points += (lastProblems - report.problemCount) * 10
+        }
+        prefs.edit()
+            .putInt("last_problems", report.problemCount)
+            .putInt("points", points)
+            .apply()
+
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, 0)
+        }
+        fun addText(text: String, sizeSp: Float, bold: Boolean = false) {
+            layout.addView(TextView(this).apply {
+                this.text = text
+                textSize = sizeSp
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, 0, 0, pad / 2)
+            })
+        }
+        addText("${report.score}/100", 40f, true)
+        addText("${report.total} senhas analisadas  ·  $points pontos", 14f)
+        if (report.problemCount == 0) {
+            addText("Tudo certo. Nenhuma senha fraca ou repetida.", 16f)
+        } else {
+            if (report.repeated.isNotEmpty())
+                addText("Repetidas (${report.repeated.size}): " +
+                        report.repeated.take(8).joinToString(", "), 14f)
+            if (report.weak.isNotEmpty())
+                addText("Fracas (${report.weak.size}): " +
+                        report.weak.take(8).joinToString(", "), 14f)
+            if (report.empty.isNotEmpty())
+                addText("Sem senha (${report.empty.size}): " +
+                        report.empty.take(8).joinToString(", "), 14f)
+            addText("Troque cada uma por uma senha única e ganhe 10 pontos.", 13f)
+        }
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.password_health_title)
+            .setView(layout)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -381,6 +436,9 @@ class GroupActivity : DatabaseLockActivity() {
                             // Create document directly without verification
                             createDatabaseBackupFile()
                         }
+                    }
+                    R.id.menu_password_health -> {
+                        showPasswordHealth()
                     }
                     R.id.menu_lock_all -> {
                         lockAndExit()
