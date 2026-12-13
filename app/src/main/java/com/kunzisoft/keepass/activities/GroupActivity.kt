@@ -414,6 +414,7 @@ class GroupActivity : DatabaseLockActivity() {
             }
         }
         findViewById<View>(R.id.quack_health_card)?.setOnClickListener { showPasswordHealth() }
+        findViewById<View>(R.id.quack_add_button)?.setOnClickListener { showAddByPlatform() }
     }
 
     private fun showMoreDialog() {
@@ -421,7 +422,8 @@ class GroupActivity : DatabaseLockActivity() {
             "Gerador de frases",
             "Organizar em pastas",
             "Importar senhas",
-            "Conectar ao PC (Wi-Fi)"
+            "Conectar ao PC (Wi-Fi)",
+            "Adicionar senha por plataforma"
         )
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Mais")
@@ -435,6 +437,7 @@ class GroupActivity : DatabaseLockActivity() {
                     3 -> mDatabase?.let {
                         com.kunzisoft.keepass.pcbridge.PcBridge.show(this, it)
                     }
+                    4 -> showAddByPlatform()
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -478,6 +481,96 @@ class GroupActivity : DatabaseLockActivity() {
                 else -> R.drawable.duck_guard_alert
             }
         )
+    }
+
+    // ------------------------------------------------------------------ QuackGuard: adicionar por plataforma
+
+    private fun showAddByPlatform() {
+        val platforms = com.kunzisoft.keepass.utils.QuackGuardTools.PLATFORMS
+        val labels = (platforms.map { it.name } + "Outra plataforma...").toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Qual plataforma?")
+            .setItems(labels) { _, i ->
+                if (i < platforms.size) askCredentials(platforms[i].name, platforms[i].url)
+                else askPlatformName()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun askPlatformName() {
+        val input = android.widget.EditText(this).apply { hint = "Nome da plataforma" }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        input.setPadding(pad, pad, pad, pad)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Outra plataforma")
+            .setView(input)
+            .setPositiveButton("Continuar") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) askCredentials(name, "")
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun askCredentials(title: String, url: String) {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val layout = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val userInput = android.widget.EditText(this).apply {
+            hint = "Usuário ou e-mail"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val passInput = android.widget.EditText(this).apply {
+            hint = "Senha"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        val generate = android.widget.Button(this).apply {
+            text = "Gerar senha forte"
+            setOnClickListener {
+                passInput.setText(com.kunzisoft.keepass.utils.QuackGuardTools.generatePassword())
+            }
+        }
+        layout.addView(userInput)
+        layout.addView(passInput)
+        layout.addView(generate)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(layout)
+            .setPositiveButton("Salvar") { _, _ ->
+                createPlatformEntry(
+                    title, url,
+                    userInput.text.toString().trim(),
+                    passInput.text.toString()
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun createPlatformEntry(title: String, url: String, user: String, pass: String) {
+        val database = mDatabase ?: return
+        val root = database.rootGroup ?: return
+        val category = com.kunzisoft.keepass.utils.QuackGuardTools.categoryOf("$title $url")
+        val target = (if (category != com.kunzisoft.keepass.utils.QuackGuardTools.OTHERS)
+            rootChildGroup(database, category) else null) ?: root
+        lifecycleScope.launch {
+            val info = database.buildNewEntryInfo(target.nodeId)
+            if (info != null) {
+                info.title = title
+                info.url = url
+                info.username = user
+                info.password = pass.toCharArray()
+                mDatabaseViewModel.createEntry(target.nodeId, info, true)
+                android.widget.Toast.makeText(
+                    this@GroupActivity, "Senha do $title salva.", android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     // ------------------------------------------------------------------ QuackGuard: organizar e importar

@@ -55,7 +55,7 @@ object QuackGuardTools {
             "firebase", "vercel", "npm", "docker", "office", "mrn")
     )
 
-    private const val OTHERS = "Outros"
+    const val OTHERS = "Outros"
 
     data class Item(val entry: Entry, val title: String)
 
@@ -69,10 +69,7 @@ object QuackGuardTools {
             object : NodeHandler<Entry>() {
                 override fun operate(node: Entry): Boolean {
                     val title = node.getVisualTitle()
-                    val haystack = (title + " " + node.url).lowercase()
-                    val category = CATEGORIES.firstOrNull { (_, keys) ->
-                        keys.any { haystack.contains(it) }
-                    }?.first ?: OTHERS
+                    val category = categoryOf(title + " " + node.url)
                     result.getValue(category).add(Item(node, title))
                     return true
                 }
@@ -301,6 +298,81 @@ object QuackGuardTools {
             .setNeutralButton("Categorias") { _, _ -> onCategories() }
             .setNegativeButton("Fechar", null)
             .show()
+    }
+
+
+    // ---------------------------------------------------------------- Adicionar por plataforma
+
+    data class Platform(val name: String, val url: String)
+
+    val PLATFORMS: List<Platform> = listOf(
+        Platform("Discord", "https://discord.com"),
+        Platform("Instagram", "https://instagram.com"),
+        Platform("Facebook", "https://facebook.com"),
+        Platform("TikTok", "https://tiktok.com"),
+        Platform("X (Twitter)", "https://x.com"),
+        Platform("LinkedIn", "https://linkedin.com"),
+        Platform("YouTube", "https://youtube.com"),
+        Platform("WhatsApp", "https://web.whatsapp.com"),
+        Platform("Telegram", "https://web.telegram.org"),
+        Platform("Gmail", "https://mail.google.com"),
+        Platform("Outlook", "https://outlook.com"),
+        Platform("Nubank", "https://nubank.com.br"),
+        Platform("Itaú", "https://itau.com.br"),
+        Platform("Bradesco", "https://bradesco.com.br"),
+        Platform("Santander", "https://santander.com.br"),
+        Platform("Caixa", "https://caixa.gov.br"),
+        Platform("Banco do Brasil", "https://bb.com.br"),
+        Platform("Inter", "https://inter.co"),
+        Platform("C6 Bank", "https://c6bank.com.br"),
+        Platform("Mercado Pago", "https://mercadopago.com.br"),
+        Platform("PicPay", "https://picpay.com"),
+        Platform("PayPal", "https://paypal.com"),
+        Platform("Binance", "https://binance.com"),
+        Platform("Coinbase", "https://coinbase.com"),
+        Platform("MetaMask (carteira)", ""),
+        Platform("Mercado Bitcoin", "https://mercadobitcoin.com.br"),
+        Platform("Steam", "https://store.steampowered.com"),
+        Platform("Epic Games", "https://epicgames.com"),
+        Platform("Roblox", "https://roblox.com"),
+        Platform("PlayStation", "https://playstation.com"),
+        Platform("Xbox", "https://xbox.com"),
+        Platform("Netflix", "https://netflix.com"),
+        Platform("Spotify", "https://spotify.com"),
+        Platform("Amazon", "https://amazon.com.br"),
+        Platform("Mercado Livre", "https://mercadolivre.com.br"),
+        Platform("Shopee", "https://shopee.com.br"),
+        Platform("iFood", "https://ifood.com.br"),
+        Platform("Uber", "https://uber.com"),
+        Platform("Airbnb", "https://airbnb.com.br"),
+        Platform("Booking", "https://booking.com"),
+        Platform("GitHub", "https://github.com"),
+        Platform("Cloudflare", "https://dash.cloudflare.com"),
+        Platform("Notion", "https://notion.so"),
+        Platform("Gov.br", "https://gov.br")
+    )
+
+    /** Categoria de um texto (nome + site), usada para escolher a pasta certa. */
+    fun categoryOf(text: String): String {
+        val haystack = text.lowercase()
+        return CATEGORIES.firstOrNull { (_, keys) -> keys.any { haystack.contains(it) } }?.first
+            ?: OTHERS
+    }
+
+    /** Senha forte aleatoria (sem caracteres ambiguos). */
+    fun generatePassword(length: Int = 20): String {
+        val letters = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ"
+        val digits = "23456789"
+        val symbols = "!@#\$%&*?-_+="
+        val all = letters + digits + symbols
+        val chars = mutableListOf(
+            letters[random.nextInt(letters.length)],
+            digits[random.nextInt(digits.length)],
+            symbols[random.nextInt(symbols.length)]
+        )
+        while (chars.size < length) chars.add(all[random.nextInt(all.length)])
+        chars.shuffle(random)
+        return chars.joinToString("")
     }
 
     // ---------------------------------------------------------------- Frases
