@@ -86,7 +86,7 @@
             android:id="@+id/quack_score"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#FFC83D"
+            android:textColor="#F5B83D"
             android:textSize="38sp"
             android:textStyle="bold" />
     </LinearLayout>

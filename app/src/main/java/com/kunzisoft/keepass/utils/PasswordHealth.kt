@@ -4,6 +4,7 @@ import com.kunzisoft.keepass.database.element.Database
 import com.kunzisoft.keepass.database.element.Entry
 import com.kunzisoft.keepass.database.element.Group
 import com.kunzisoft.keepass.database.element.node.NodeHandler
+import android.content.Context
 import java.security.MessageDigest
 
 /**
@@ -16,17 +17,43 @@ object PasswordHealth {
         val total: Int,
         val weak: List<String>,
         val repeated: List<String>,
-        val empty: List<String>
+        val empty: List<String>,
+        val leaked: List<String> = emptyList(),
+        /** (titulo, SHA-1 em maiusculas) para a checagem online opcional */
+        val sha1: List<Pair<String, String>> = emptyList()
     ) {
         val problemCount: Int
-            get() = (weak + repeated + empty).toSet().size
+            get() = (weak + repeated + empty + leaked).toSet().size
 
         val score: Int
             get() = if (total == 0) 100
             else (100 - (100 * problemCount / total)).coerceIn(0, 100)
     }
 
-    fun analyze(database: Database): Report {
+    private var common: Set<String>? = null
+
+    /** Lista offline das 10 mil senhas mais vazadas (assets/leaked_passwords.txt). */
+    private fun commonList(context: Context): Set<String> {
+        common?.let { return it }
+        val set = try {
+            context.assets.open("leaked_passwords.txt").bufferedReader().useLines { lines ->
+                lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toHashSet()
+            }
+        } catch (e: Exception) {
+            HashSet()
+        }
+        common = set
+        return set
+    }
+
+    private fun sha1(password: CharArray): String =
+        MessageDigest.getInstance("SHA-1").digest(String(password).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02X".format(it) }
+
+    fun analyze(context: Context, database: Database): Report {
+        val common = commonList(context)
+        val leaked = mutableListOf<String>()
+        val sha1s = mutableListOf<Pair<String, String>>()
         var total = 0
         val weak = mutableListOf<String>()
         val empty = mutableListOf<String>()
@@ -42,6 +69,8 @@ object PasswordHealth {
                         empty.add(title)
                     } else {
                         if (isWeak(password)) weak.add(title)
+                        if (common.contains(String(password).lowercase())) leaked.add(title)
+                        sha1s.add(title to sha1(password))
                         byHash.getOrPut(hash(password)) { mutableListOf() }.add(title)
                     }
                     java.util.Arrays.fill(password, '\u0000')
@@ -54,7 +83,7 @@ object PasswordHealth {
         )
 
         val repeated = byHash.values.filter { it.size > 1 }.flatten()
-        return Report(total, weak, repeated, empty)
+        return Report(total, weak, repeated, empty, leaked, sha1s)
     }
 
     private fun isWeak(password: CharArray): Boolean {

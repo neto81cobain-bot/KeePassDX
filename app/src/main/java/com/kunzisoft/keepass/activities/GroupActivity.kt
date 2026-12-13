@@ -296,7 +296,7 @@ class GroupActivity : DatabaseLockActivity() {
      */
     private fun showPasswordHealth() {
         val database = mDatabase ?: return
-        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(database)
+        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(this, database)
 
         val prefs = getSharedPreferences("quackguard", Context.MODE_PRIVATE)
         val lastProblems = prefs.getInt("last_problems", -1)
@@ -335,8 +335,12 @@ class GroupActivity : DatabaseLockActivity() {
         addText("${report.score}/100", 40f, true)
         addText("${report.total} senhas analisadas  ·  $points pontos", 14f)
         if (report.problemCount == 0) {
-            addText("Tudo certo. Nenhuma senha fraca ou repetida.", 16f)
+            addText("Tudo certo. Nenhuma fraca, repetida ou vazada.", 16f)
         } else {
+            if (report.leaked.isNotEmpty())
+                addText("Vazadas (${report.leaked.size}): " +
+                        report.leaked.take(8).joinToString(", ") +
+                        "\nEssas senhas estão em listas públicas de vazamentos. Troque agora.", 14f)
             if (report.repeated.isNotEmpty())
                 addText("Repetidas (${report.repeated.size}): " +
                         report.repeated.take(8).joinToString(", "), 14f)
@@ -349,11 +353,40 @@ class GroupActivity : DatabaseLockActivity() {
             addText("Troque cada uma por uma senha única e ganhe 10 pontos.", 13f)
         }
 
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        addText("Conferido offline contra as 10 mil senhas mais vazadas.", 12f)
+        val builder = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.password_health_title)
             .setView(layout)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+        if (com.kunzisoft.keepass.utils.LeakCheck.available) {
+            builder.setNeutralButton("Verificar online") { _, _ -> runOnlineLeakCheck(report.sha1) }
+        }
+        builder.show()
+    }
+
+    /** Versao PC: confere no Have I Been Pwned so com 5 caracteres do hash (k-anonymity). */
+    private fun runOnlineLeakCheck(hashes: List<Pair<String, String>>) {
+        android.widget.Toast.makeText(this, "Verificando vazamentos…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            val result = try {
+                com.kunzisoft.keepass.utils.LeakCheck.check(hashes)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                val msg = when {
+                    result == null -> "Sem internet ou serviço fora do ar. Tente de novo."
+                    result.isEmpty() -> "Nenhuma senha apareceu em vazamentos conhecidos."
+                    else -> "Vazadas (${result.size}): " + result.take(12).joinToString(", ") +
+                        "\n\nTroque essas senhas agora."
+                }
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Vazamentos online")
+                    .setMessage(msg)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }.start()
     }
 
     private var mAgoraShown = false
@@ -457,7 +490,7 @@ class GroupActivity : DatabaseLockActivity() {
             return
         }
         header.visibility = View.VISIBLE
-        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(database)
+        val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(this, database)
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         findViewById<TextView>(R.id.quack_greeting)?.text = when {
             hour < 5 -> "Boa madrugada"
@@ -472,7 +505,7 @@ class GroupActivity : DatabaseLockActivity() {
         findViewById<TextView>(R.id.quack_health_detail)?.text = when {
             report.total == 0 -> "Nada para analisar ainda"
             report.problemCount == 0 -> "Tudo certo. Nenhuma senha fraca ou repetida."
-            else -> "${report.repeated.size} repetidas · ${report.weak.size} fracas\n" +
+            else -> "${report.leaked.size} vazadas · ${report.repeated.size} repetidas · ${report.weak.size} fracas\n" +
                     "Toque para ver quais"
         }
         findViewById<ImageView>(R.id.quack_duck)?.setImageResource(
