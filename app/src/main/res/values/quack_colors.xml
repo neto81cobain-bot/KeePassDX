@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QuackGuard: paleta do design (PDF "QuackGuard - Design do app") -->
+<resources>
+    <color name="qg_bg">#0A0C10</color>
+    <color name="qg_surface">#11141A</color>
+    <color name="qg_surface_high">#171B22</color>
+    <color name="qg_outline">#232833</color>
+    <color name="qg_text">#E8EAF0</color>
+    <color name="qg_text_muted">#A9B0C0</color>
+    <color name="qg_text_faint">#6B7385</color>
+    <color name="qg_accent">#F5B83D</color>
+    <color name="qg_on_accent">#1A1300</color>
+    <color name="qg_good">#3DDC97</color>
+    <color name="qg_warn">#FF9F43</color>
+    <color name="qg_bad">#FF5C7A</color>
+</resources>

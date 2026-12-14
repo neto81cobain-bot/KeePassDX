@@ -18,24 +18,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK (normal, sem internet)
+      - name: Build APK (app unico, com ponte para o PC)
         run: ./gradlew assembleLibreDebug --no-daemon
 
-      - name: Build APK com ponte para o PC (rede local)
-        continue-on-error: true
-        run: ./gradlew assembleLibrePc --no-daemon
-
       - uses: actions/upload-artifact@v4
         with:
-          name: quackguard-debug-apk
+          name: quackguard-apk
           path: app/build/outputs/apk/libre/debug/*.apk
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: quackguard-pc-apk
-          path: app/build/outputs/apk/libre/pc/*.apk
-          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

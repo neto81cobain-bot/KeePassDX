@@ -9,7 +9,7 @@ object PcBridge {
     fun show(activity: FragmentActivity, database: ContextualDatabase) {
         Toast.makeText(
             activity,
-            "Disponível só na versão QuackGuard PC (build librePc).",
+            "Disponível só no build debug do QuackGuard.",
             Toast.LENGTH_LONG
         ).show()
     }

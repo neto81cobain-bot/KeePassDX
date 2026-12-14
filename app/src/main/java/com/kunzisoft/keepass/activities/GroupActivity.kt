@@ -309,59 +309,25 @@ class GroupActivity : DatabaseLockActivity() {
             .putInt("points", points)
             .apply()
 
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val layout = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, 0)
-        }
-        layout.addView(android.widget.ImageView(this).apply {
-            setImageResource(
-                if (report.problemCount == 0) R.drawable.duck_guard_ok
-                else R.drawable.duck_guard_alert
-            )
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                (96 * resources.displayMetrics.density).toInt(),
-                (96 * resources.displayMetrics.density).toInt()
-            )
-        })
-        fun addText(text: String, sizeSp: Float, bold: Boolean = false) {
-            layout.addView(TextView(this).apply {
-                this.text = text
-                textSize = sizeSp
-                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(0, 0, 0, pad / 2)
-            })
-        }
-        addText("${report.score}/100", 40f, true)
-        addText("${report.total} senhas analisadas  ·  $points pontos", 14f)
-        if (report.problemCount == 0) {
-            addText("Tudo certo. Nenhuma fraca, repetida ou vazada.", 16f)
-        } else {
-            if (report.leaked.isNotEmpty())
-                addText("Vazadas (${report.leaked.size}): " +
-                        report.leaked.take(8).joinToString(", ") +
-                        "\nEssas senhas estão em listas públicas de vazamentos. Troque agora.", 14f)
-            if (report.repeated.isNotEmpty())
-                addText("Repetidas (${report.repeated.size}): " +
-                        report.repeated.take(8).joinToString(", "), 14f)
-            if (report.weak.isNotEmpty())
-                addText("Fracas (${report.weak.size}): " +
-                        report.weak.take(8).joinToString(", "), 14f)
-            if (report.empty.isNotEmpty())
-                addText("Sem senha (${report.empty.size}): " +
-                        report.empty.take(8).joinToString(", "), 14f)
-            addText("Troque cada uma por uma senha única e ganhe 10 pontos.", 13f)
-        }
+        com.kunzisoft.keepass.utils.QuackScreens.showHealth(
+            activity = this,
+            report = report,
+            points = points,
+            onOpenEntry = { entry -> openQuackEntry(entry) },
+            onOnlineCheck = if (com.kunzisoft.keepass.utils.LeakCheck.available) {
+                { runOnlineLeakCheck(report.sha1) }
+            } else null
+        )
+    }
 
-        addText("Conferido offline contra as 10 mil senhas mais vazadas.", 12f)
-        val builder = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.password_health_title)
-            .setView(layout)
-            .setPositiveButton(android.R.string.ok, null)
-        if (com.kunzisoft.keepass.utils.LeakCheck.available) {
-            builder.setNeutralButton("Verificar online") { _, _ -> runOnlineLeakCheck(report.sha1) }
-        }
-        builder.show()
+    private fun openQuackEntry(entry: com.kunzisoft.keepass.database.element.Entry) {
+        val database = mDatabase ?: return
+        EntryActivity.launch(
+            activity = this,
+            database = database,
+            entryId = entry.nodeId,
+            activityResultLauncher = mEntryActivityResultLauncher
+        )
     }
 
     /** Versao PC: confere no Have I Been Pwned so com 5 caracteres do hash (k-anonymity). */
@@ -393,16 +359,12 @@ class GroupActivity : DatabaseLockActivity() {
 
     private fun showCategoriesDialog() {
         mDatabase?.let { database ->
-            com.kunzisoft.keepass.utils.QuackGuardTools.showCategories(
-                this@GroupActivity, database
-            ) { entry ->
-                EntryActivity.launch(
-                    activity = this@GroupActivity,
-                    database = database,
-                    entryId = entry.nodeId,
-                    activityResultLauncher = mEntryActivityResultLauncher
-                )
-            }
+            com.kunzisoft.keepass.utils.QuackScreens.showCategories(
+                activity = this@GroupActivity,
+                database = database,
+                openEntry = { entry -> openQuackEntry(entry) },
+                onOrganize = { startOrganize() }
+            )
         }
     }
 
@@ -439,8 +401,8 @@ class GroupActivity : DatabaseLockActivity() {
                     showPasswordHealth()
                     false
                 }
-                R.id.nav_more -> {
-                    showMoreDialog()
+                R.id.nav_pc -> {
+                    mDatabase?.let { com.kunzisoft.keepass.pcbridge.PcBridge.show(this, it) }
                     false
                 }
                 else -> false
@@ -448,33 +410,9 @@ class GroupActivity : DatabaseLockActivity() {
         }
         findViewById<View>(R.id.quack_health_card)?.setOnClickListener { showPasswordHealth() }
         findViewById<View>(R.id.quack_add_button)?.setOnClickListener { showAddByPlatform() }
-    }
-
-    private fun showMoreDialog() {
-        val labels = arrayOf(
-            "Gerador de frases",
-            "Organizar em pastas",
-            "Importar senhas",
-            "Conectar ao PC (Wi-Fi)",
-            "Adicionar senha por plataforma"
-        )
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Mais")
-            .setItems(labels) { _, which ->
-                when (which) {
-                    0 -> com.kunzisoft.keepass.utils.QuackGuardTools.showPassphraseGenerator(this)
-                    1 -> startOrganize()
-                    2 -> com.kunzisoft.keepass.utils.QuackGuardTools.showImportGuide(this) {
-                        openFile(openCsvResultLauncher)
-                    }
-                    3 -> mDatabase?.let {
-                        com.kunzisoft.keepass.pcbridge.PcBridge.show(this, it)
-                    }
-                    4 -> showAddByPlatform()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        findViewById<View>(R.id.quack_search)?.setOnClickListener {
+            mSearchViewModel.activateSearch()
+        }
     }
 
     /** Mostra o cabecalho "Agora" so na raiz do cofre e na tela normal (nao no modo autofill). */
@@ -491,23 +429,36 @@ class GroupActivity : DatabaseLockActivity() {
         }
         header.visibility = View.VISIBLE
         val report = com.kunzisoft.keepass.utils.PasswordHealth.analyze(this, database)
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        findViewById<TextView>(R.id.quack_greeting)?.text = when {
-            hour < 5 -> "Boa madrugada"
-            hour < 12 -> "Bom dia"
-            hour < 18 -> "Boa tarde"
-            else -> "Boa noite"
-        }
-        findViewById<TextView>(R.id.quack_subtitle)?.text =
-            if (report.total == 0) "Cofre vazio. Importe suas senhas."
-            else "${report.total} senhas protegidas, só neste celular"
+        val issues = report.issues.size
+        findViewById<TextView>(R.id.quack_search_hint)?.text =
+            if (report.total == 0) "Buscar no cofre" else "Buscar em ${report.total} itens"
         findViewById<TextView>(R.id.quack_score)?.text = "${report.score}"
-        findViewById<TextView>(R.id.quack_health_detail)?.text = when {
-            report.total == 0 -> "Nada para analisar ainda"
-            report.problemCount == 0 -> "Tudo certo. Nenhuma senha fraca ou repetida."
-            else -> "${report.leaked.size} vazadas · ${report.repeated.size} repetidas · ${report.weak.size} fracas\n" +
-                    "Toque para ver quais"
+        findViewById<com.kunzisoft.keepass.view.QuackRingView>(R.id.quack_ring)?.apply {
+            progress = report.score
+            progressColor = androidx.core.content.ContextCompat.getColor(
+                this@GroupActivity,
+                when {
+                    report.total == 0 || report.score >= 90 -> R.color.qg_good
+                    report.score >= 70 -> R.color.qg_accent
+                    report.score >= 40 -> R.color.qg_warn
+                    else -> R.color.qg_bad
+                }
+            )
         }
+        findViewById<TextView>(R.id.quack_health_detail)?.text = when {
+            report.total == 0 -> "Cofre vazio. Toque em + para começar."
+            issues == 0 -> "Tudo certo por aqui."
+            issues == 1 -> "1 item precisa de atenção."
+            else -> "$issues itens precisam de atenção."
+        }
+        findViewById<TextView>(R.id.quack_health_leaks)?.text = when {
+            report.total == 0 -> "Nada para analisar ainda."
+            report.leaked.isEmpty() -> "Nenhuma senha vazada."
+            report.leaked.size == 1 -> "1 senha vazada."
+            else -> "${report.leaked.size} senhas vazadas."
+        }
+        findViewById<View>(R.id.quack_health_card)?.contentDescription =
+            "Segurança do cofre: nota ${report.score} de 100. Toque para ver detalhes."
         findViewById<ImageView>(R.id.quack_duck)?.setImageResource(
             when {
                 report.total == 0 -> R.drawable.duck_guard_sleep
@@ -520,70 +471,9 @@ class GroupActivity : DatabaseLockActivity() {
     // ------------------------------------------------------------------ QuackGuard: adicionar por plataforma
 
     private fun showAddByPlatform() {
-        val platforms = com.kunzisoft.keepass.utils.QuackGuardTools.PLATFORMS
-        val labels = (platforms.map { it.name } + "Outra plataforma...").toTypedArray()
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Qual plataforma?")
-            .setItems(labels) { _, i ->
-                if (i < platforms.size) askCredentials(platforms[i].name, platforms[i].url)
-                else askPlatformName()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun askPlatformName() {
-        val input = android.widget.EditText(this).apply { hint = "Nome da plataforma" }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        input.setPadding(pad, pad, pad, pad)
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Outra plataforma")
-            .setView(input)
-            .setPositiveButton("Continuar") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) askCredentials(name, "")
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun askCredentials(title: String, url: String) {
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val layout = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
+        com.kunzisoft.keepass.utils.QuackScreens.showAddPlatform(this) { title, url, user, pass ->
+            createPlatformEntry(title, url, user, pass)
         }
-        val userInput = android.widget.EditText(this).apply {
-            hint = "Usuário ou e-mail"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        }
-        val passInput = android.widget.EditText(this).apply {
-            hint = "Senha"
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                    android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        }
-        val generate = android.widget.Button(this).apply {
-            text = "Gerar senha forte"
-            setOnClickListener {
-                passInput.setText(com.kunzisoft.keepass.utils.QuackGuardTools.generatePassword())
-            }
-        }
-        layout.addView(userInput)
-        layout.addView(passInput)
-        layout.addView(generate)
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(layout)
-            .setPositiveButton("Salvar") { _, _ ->
-                createPlatformEntry(
-                    title, url,
-                    userInput.text.toString().trim(),
-                    passInput.text.toString()
-                )
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun createPlatformEntry(title: String, url: String, user: String, pass: String) {

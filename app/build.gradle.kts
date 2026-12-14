@@ -40,12 +40,8 @@ android {
         release {
             isMinifyEnabled = false
         }
-        // QuackGuard "com PC": igual ao debug, mas com permissao de internet (so rede local)
-        create("pc") {
-            initWith(getByName("debug"))
-            applicationIdSuffix = ".pc"
-            matchingFallbacks += listOf("debug")
-        }
+        // QuackGuard: um app so. O build debug ja vem com a ponte para o PC (Wi-Fi local)
+        // e a checagem online de vazamentos.
     }
 
     buildFeatures {

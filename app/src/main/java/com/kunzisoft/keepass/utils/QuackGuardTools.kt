@@ -81,6 +81,34 @@ object QuackGuardTools {
         return result
     }
 
+    /** Cor do ponto de cada categoria (tela Categorias e avatares do formulario). */
+    fun categoryColor(category: String): Int = Color.parseColor(
+        when (category) {
+            "Redes sociais" -> "#8B7CF6"
+            "Bancos e pagamentos" -> "#C084FC"
+            "Cripto e carteiras" -> "#F5B83D"
+            "Trabalho e desenvolvimento" -> "#3DDC97"
+            "Compras e streaming" -> "#FF6B8B"
+            "E-mail" -> "#60A5FA"
+            "Viagem" -> "#2DD4BF"
+            "Governo e documentos" -> "#FB923C"
+            "Jogos" -> "#A3E635"
+            else -> "#8A93A6"
+        }
+    )
+
+    /** Porcentagem de senhas fortes (nem vazias nem fracas) de uma lista de entradas. */
+    fun strongPercent(items: List<Item>): Int {
+        if (items.isEmpty()) return 0
+        val strong = items.count { item ->
+            val password = item.entry.password
+            val ok = password.isNotEmpty() && !PasswordHealth.isWeak(password)
+            java.util.Arrays.fill(password, '\u0000')
+            ok
+        }
+        return 100 * strong / items.size
+    }
+
     /** Mostra as categorias e, ao tocar numa, a lista de entradas dela. */
     fun showCategories(activity: Activity, database: Database, openEntry: (Entry) -> Unit) {
         val map = categorize(database)
