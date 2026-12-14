@@ -1,52 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- QuackGuard: cabecalho da tela Cofre, seguindo o design (marca, busca, botao +, card de seguranca) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/quack_header"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@color/qg_bg"
     android:orientation="vertical"
     android:paddingHorizontal="20dp"
     android:paddingTop="8dp"
-    android:paddingBottom="8dp"
+    android:paddingBottom="12dp"
     app:layout_scrollFlags="scroll|enterAlways">
 
+    <!-- Marca + selo offline -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <LinearLayout
+        <ImageView
+            android:id="@+id/quack_duck"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/duck_guard_ok" />
+
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:text="@string/app_name"
+            android:textColor="@color/qg_text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_quack_chip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp">
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_qg_lock"
+                app:tint="@color/qg_good" />
 
             <TextView
-                android:id="@+id/quack_greeting"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#E8EAF0"
-                android:textSize="30sp"
-                android:textStyle="bold" />
+                android:layout_marginStart="5dp"
+                android:text="Offline · AES-256"
+                android:textColor="@color/qg_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Cofre"
+        android:textColor="@color/qg_text"
+        android:textSize="32sp"
+        android:textStyle="bold" />
+
+    <!-- Busca + adicionar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/quack_search"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_quack_field"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_qg_search"
+                app:tint="@color/qg_text_faint" />
 
             <TextView
-                android:id="@+id/quack_subtitle"
+                android:id="@+id/quack_search_hint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="#A9B0C0"
-                android:textSize="14sp" />
+                android:layout_marginStart="10dp"
+                android:text="Buscar no cofre"
+                android:textColor="@color/qg_text_faint"
+                android:textSize="15sp" />
         </LinearLayout>
 
         <ImageView
-            android:id="@+id/quack_duck"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:contentDescription="QuackGuard"
-            android:src="@drawable/duck_guard_ok" />
+            android:id="@+id/quack_add_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_quack_button"
+            android:clickable="true"
+            android:contentDescription="Adicionar senha"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_qg_add"
+            app:tint="@color/qg_on_accent" />
     </LinearLayout>
 
+    <!-- Seguranca do cofre -->
     <LinearLayout
         android:id="@+id/quack_health_card"
         android:layout_width="match_parent"
@@ -57,52 +133,63 @@
         android:focusable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="18dp">
+        android:padding="16dp">
+
+        <FrameLayout
+            android:layout_width="64dp"
+            android:layout_height="64dp">
+
+            <com.kunzisoft.keepass.view.QuackRingView
+                android:id="@+id/quack_ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:id="@+id/quack_score"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:textColor="@color/qg_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="SAÚDE DO COFRE"
-                android:textColor="#A9B0C0"
-                android:textSize="12sp"
-                android:letterSpacing="0.1" />
+                android:text="Segurança do cofre"
+                android:textColor="@color/qg_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/quack_health_detail"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="#E8EAF0"
-                android:textSize="14sp" />
+                android:layout_marginTop="2dp"
+                android:textColor="@color/qg_text_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/quack_health_leaks"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/qg_text_muted"
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/quack_score"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#F5B83D"
-            android:textSize="38sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_qg_chevron"
+            app:tint="@color/qg_text_faint" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/quack_add_button"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_quack_button"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:paddingVertical="14dp"
-        android:text="+  Adicionar senha por plataforma"
-        android:textColor="#1A1300"
-        android:textSize="15sp"
-        android:textStyle="bold" />
 </LinearLayout>
