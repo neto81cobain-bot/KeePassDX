@@ -191,7 +191,7 @@ object QuackGuardTools {
         onCategories: () -> Unit,
         onHealth: () -> Unit
     ) {
-        val report = PasswordHealth.analyze(database)
+        val report = PasswordHealth.analyze(activity, database)
         val cats = categorize(database).filter { it.value.isNotEmpty() }
         val d = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
